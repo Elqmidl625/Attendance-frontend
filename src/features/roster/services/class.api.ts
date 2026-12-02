@@ -138,6 +138,21 @@ export const classApi = {
     const response = await api.delete<{ message: string }>(`/classes/${id}`);
     return response.data;
   },
+
+  /**
+   * Xuất file PDF danh sách thí sinh dự thi từ backend.
+   * @param classIds Mảng ID các lớp thi cần xuất PDF.
+   * @param invigilators Bản đồ tên giám thị theo từng lớp (nếu có).
+   * @returns Blob file PDF nhị phân.
+   */
+  exportPdf: async (classIds: string[], invigilators?: Record<string, string>): Promise<Blob> => {
+    const response = await api.post(
+      '/classes/export-pdf',
+      { classIds, invigilators },
+      { responseType: 'blob' },
+    );
+    return response.data;
+  },
 };
 
 export default classApi;
