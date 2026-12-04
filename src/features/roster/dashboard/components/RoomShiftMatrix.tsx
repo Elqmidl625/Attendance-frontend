@@ -5,13 +5,14 @@ import { formatPercent, formatExamTime } from '../utils/dashboardHelpers';
 interface RoomShiftMatrixProps {
   exams: ExamTimelineItem[];
   selectedDate: string;
+  onOpenClass?: (classId: string) => void;
 }
 
 /**
  * Bảng Ma trận Số sinh viên mỗi phòng - kíp.
  * Trục ngang: Phòng thi. Trục dọc: Kíp thi.
  */
-function RoomShiftMatrix({ exams, selectedDate }: RoomShiftMatrixProps) {
+function RoomShiftMatrix({ exams, selectedDate, onOpenClass }: RoomShiftMatrixProps) {
   // Lọc danh sách thi theo ngày được chọn
   const filteredExams = exams.filter((e) => e.examDate === selectedDate);
 
@@ -42,7 +43,7 @@ function RoomShiftMatrix({ exams, selectedDate }: RoomShiftMatrixProps) {
   // Hàm tạo Tooltip title
   const getTooltipContent = (exam: ExamTimelineItem) => {
     return `Môn: ${exam.courseCode} - ${exam.courseName}\nĐiểm danh: ${exam.attendanceRate !== null ? formatPercent(exam.attendanceRate) : 'Chưa có'
-      }\nẢnh: ${formatPercent(exam.validPhotoRate)}`;
+      }\nẢnh: ${formatPercent(exam.validPhotoRate)}${onOpenClass ? '\nNhấn để mở phòng thi' : ''}`;
   };
 
   return (
@@ -91,9 +92,21 @@ function RoomShiftMatrix({ exams, selectedDate }: RoomShiftMatrixProps) {
                   return (
                     <td
                       key={`${shift}-${room}`}
-                      className={`text-center fw-semibold ${isLowAtt ? 'text-danger' : 'text-primary'}`}
+                      className={`text-center fw-semibold ${isLowAtt ? 'text-danger' : 'text-primary'} ${onOpenClass ? 'matrix-cell-clickable' : ''}`}
                       title={getTooltipContent(examInCell)}
-                      style={{ cursor: 'help' }}
+                      role={onOpenClass ? 'button' : undefined}
+                      tabIndex={onOpenClass ? 0 : undefined}
+                      onClick={onOpenClass ? () => onOpenClass(examInCell.classId) : undefined}
+                      onKeyDown={
+                        onOpenClass
+                          ? (e) => {
+                              if (e.key === 'Enter' || e.key === ' ') {
+                                e.preventDefault();
+                                onOpenClass(examInCell.classId);
+                              }
+                            }
+                          : undefined
+                      }
                     >
                       {examInCell.studentCount}
                     </td>

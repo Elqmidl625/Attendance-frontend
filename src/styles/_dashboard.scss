@@ -772,6 +772,22 @@
   z-index: 1;
 }
 
+.matrix-cell-clickable {
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+
+  &:hover,
+  &:focus-visible {
+    background-color: rgba(13, 110, 253, 0.1);
+    text-decoration: underline;
+    outline: none;
+  }
+
+  &:active {
+    background-color: rgba(13, 110, 253, 0.18);
+  }
+}
+
 // Gantt
 .dash-gantt-wrapper {
   padding: 16px;
@@ -825,15 +841,26 @@
 .dash-gantt-block {
   width: 90%;
   padding: 6px 8px;
+  border: 0;
   border-radius: 6px;
   border-left: 4px solid;
   text-align: center;
   box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
-  transition: transform 0.15s ease;
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
 
-  &:hover {
+  &--clickable {
+    cursor: pointer;
+  }
+
+  &:hover,
+  &:focus-visible {
     transform: translateY(-2px);
-    box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
+    box-shadow: 0 4px 8px rgba(0, 0, 0, 0.12);
+    outline: none;
+  }
+
+  &:active {
+    transform: translateY(0);
   }
 }
 

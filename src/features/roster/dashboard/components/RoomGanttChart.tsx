@@ -5,13 +5,14 @@ import { formatExamTime } from '../utils/dashboardHelpers';
 interface RoomGanttChartProps {
   exams: ExamTimelineItem[];
   selectedDate: string;
+  onOpenClass?: (classId: string) => void;
 }
 
 /**
  * Biểu đồ Gantt Lịch sử dụng phòng thi.
  * Mỗi hàng là 1 phòng, các block màu thể hiện môn thi đang chiếm dụng phòng theo từng kíp/thời gian.
  */
-function RoomGanttChart({ exams, selectedDate }: RoomGanttChartProps) {
+function RoomGanttChart({ exams, selectedDate, onOpenClass }: RoomGanttChartProps) {
   const filteredExams = exams.filter((e) => e.examDate === selectedDate);
 
   if (filteredExams.length === 0) {
@@ -92,9 +93,11 @@ function RoomGanttChart({ exams, selectedDate }: RoomGanttChartProps) {
                 return (
                   <div key={`${room}-${shift}`} className="dash-gantt-time-slot border-end position-relative">
                     {examInSlot && (
-                      <div
-                        className="dash-gantt-block"
-                        title={`${examInSlot.courseCode} - ${examInSlot.courseName} (${examInSlot.studentCount} SV)`}
+                      <button
+                        type="button"
+                        className={`dash-gantt-block ${onOpenClass ? 'dash-gantt-block--clickable' : ''}`}
+                        title={`${examInSlot.courseCode} - ${examInSlot.courseName} (${examInSlot.studentCount} SV)${onOpenClass ? '\nNhấn để mở phòng thi' : ''}`}
+                        onClick={onOpenClass ? () => onOpenClass(examInSlot.classId) : undefined}
                         style={{
                           backgroundColor: getColorForCourse(examInSlot.courseCode),
                           borderColor: getBorderColorForCourse(examInSlot.courseCode),
@@ -103,7 +106,7 @@ function RoomGanttChart({ exams, selectedDate }: RoomGanttChartProps) {
                         <span className="dash-gantt-course-code fw-bold">
                           {examInSlot.courseCode}
                         </span>
-                      </div>
+                      </button>
                     )}
                   </div>
                 );
