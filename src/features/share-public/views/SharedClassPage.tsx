@@ -364,6 +364,8 @@ function SharedClassPage({ id, exp, sig }: SharedClassPageProps) {
             isAttendanceMode={sharedAttendance.isAttendanceMode}
             attendanceByMssv={sharedAttendance.activeAttendanceMap}
             onToggleAttendance={sharedAttendance.handleToggleAttendance}
+            startFromMssv={sharedAttendance.startFromMssv}
+            onSelectStartStudent={canTakeAttendance ? sharedAttendance.handleSelectStartStudent : undefined}
           />
         </>
       );
@@ -494,6 +496,7 @@ function SharedClassPage({ id, exp, sig }: SharedClassPageProps) {
               shareToken={payload?.shareContext ?? undefined}
               isAutoCallEnabled={sharedAttendance.isAutoCallEnabled}
               onToggleAutoCall={sharedAttendance.setAutoCallEnabled}
+              initialStartMssv={sharedAttendance.startFromMssv}
             />
           )}
 

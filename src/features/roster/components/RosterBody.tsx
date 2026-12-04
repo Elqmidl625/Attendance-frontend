@@ -14,6 +14,8 @@ interface RosterBodyProps {
   isAttendanceMode: boolean;
   attendanceByMssv: Record<string, { status: AttendanceStatus }>;
   onToggleAttendance: (mssv: string) => void;
+  startFromMssv?: string | null;
+  onSelectStartStudent?: (mssv: string) => void;
 }
 
 function RosterBody({
@@ -25,6 +27,8 @@ function RosterBody({
   isAttendanceMode,
   attendanceByMssv,
   onToggleAttendance,
+  startFromMssv,
+  onSelectStartStudent,
 }: RosterBodyProps) {
   if (loading) {
     return (
@@ -51,7 +55,7 @@ function RosterBody({
     <section className="gallery-panel">
       {isAttendanceMode && (
         <div className="attendance-mode-hint">
-          Đang ở chế độ điểm danh: Click vào ảnh thí sinh để đổi trạng thái có mặt/vắng.
+          Đang ở chế độ điểm danh: Click vào ảnh thí sinh để đổi trạng thái có mặt/vắng, hoặc tích ô góc dưới phải thẻ để chọn điểm bắt đầu điểm danh tự động.
         </div>
       )}
 
@@ -77,6 +81,8 @@ function RosterBody({
                 isAttendanceMode={isAttendanceMode}
                 showAttendanceStatus={!isAttendanceMode && Boolean(attendanceByMssv[student.mssv])}
                 onToggleAttendance={() => onToggleAttendance(student.mssv)}
+                isStartFromSelected={startFromMssv === student.mssv}
+                onSelectStartStudent={onSelectStartStudent}
               />
             ))}
           </div>

@@ -42,9 +42,10 @@ export const useAttendanceController = ({
   const [attendanceInitialMap, setAttendanceInitialMap] = useState<Record<string, AttendanceRecord>>({});
   const [attendanceDraftMap, setAttendanceDraftMap] = useState<Record<string, AttendanceRecord>>({});
 
-  // State cho tính năng "Tự động gọi tên"
+  // State cho tính năng "Tự động gọi tên" & điểm bắt đầu điểm danh tự động
   const [isAutoCallEnabled, setAutoCallEnabled] = useState(false);
   const [callingIndex, setCallingIndex] = useState(0);
+  const [startFromMssv, setStartFromMssv] = useState<string | null>(null);
   const [savedAttendance, setSavedAttendance] = useState<SavedAttendanceState | null>(null);
 
   // Khởi động TTS sớm để trình duyệt kịp load danh sách giọng
@@ -124,10 +125,48 @@ export const useAttendanceController = ({
     setCallingIndex(0);
   }, []);
 
+  // Chọn/bỏ chọn sinh viên làm điểm bắt đầu cho điểm danh tự động (AI & Tự động gọi tên)
+  const handleSelectStartStudent = useCallback(
+    (mssv: string) => {
+      setStartFromMssv((prev) => {
+        const next = prev === mssv ? null : mssv;
+        if (next && isAutoCallEnabled) {
+          const idx = students.findIndex((s) => s.mssv === next);
+          if (idx >= 0) {
+            setCallingIndex(idx);
+          }
+        }
+        return next;
+      });
+    },
+    [isAutoCallEnabled, students]
+  );
+
+  const handleToggleAutoCall = useCallback(
+    (enabled: boolean) => {
+      if (enabled && startFromMssv) {
+        const idx = students.findIndex((s) => s.mssv === startFromMssv);
+        setCallingIndex(idx >= 0 ? idx : 0);
+      }
+      setAutoCallEnabled(enabled);
+    },
+    [startFromMssv, students]
+  );
+
+  // Tự động xóa điểm bắt đầu & tắt gọi tên khi thoát chế độ điểm danh
+  useEffect(() => {
+    if (!isAttendanceMode) {
+      setStartFromMssv(null);
+      setAutoCallEnabled(false);
+      setCallingIndex(0);
+    }
+  }, [isAttendanceMode]);
+
   // Reset calling index khi bắt đầu điểm danh lại
   const wrappedStartAttendance = useCallback(
     async (classIdOverride?: string) => {
       setCallingIndex(0);
+      setStartFromMssv(null);
       await handleStartAttendance(classIdOverride);
     },
     [handleStartAttendance]
@@ -168,10 +207,12 @@ export const useAttendanceController = ({
     attendanceStats,
     detailRows,
     activeAttendanceMap,
-    // Voice / Auto-call
+    // Voice / Auto-call & start-from-student
     isAutoCallEnabled,
     callingIndex,
-    setAutoCallEnabled,
+    startFromMssv,
+    setAutoCallEnabled: handleToggleAutoCall,
+    handleSelectStartStudent,
     handleCallingNext,
     handleCallingMarkPresent,
     handleCallingClose,

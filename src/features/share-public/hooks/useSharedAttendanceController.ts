@@ -49,9 +49,10 @@ export const useSharedAttendanceController = ({
   const [isDetailModalOpen, setDetailModalOpen] = useState(false);
   const [isRetakeConfirmOpen, setRetakeConfirmOpen] = useState(false);
 
-  // State tính năng "Tự động gọi tên"
+  // State tính năng "Tự động gọi tên" & điểm bắt đầu điểm danh tự động
   const [isAutoCallEnabled, setAutoCallEnabled] = useState(false);
   const [callingIndex, setCallingIndex] = useState(0);
+  const [startFromMssv, setStartFromMssv] = useState<string | null>(null);
 
   // Khởi động TTS
   useEffect(() => { initSpeech(); }, []);
@@ -242,6 +243,63 @@ export const useSharedAttendanceController = ({
 
   const activeAttendanceMap = isAttendanceMode ? draftMap : savedAttendance?.records || {};
 
+  // Tự động bỏ qua các sinh viên đã có mặt khi gọi tên tự động
+  useEffect(() => {
+    if (!isAutoCallEnabled || callingIndex >= students.length) return;
+
+    let nextIndex = callingIndex;
+    while (nextIndex < students.length) {
+      const student = students[nextIndex];
+      const record = draftMap[student.mssv];
+      if (record?.status === 'present') {
+        nextIndex++;
+      } else {
+        break;
+      }
+    }
+
+    if (nextIndex !== callingIndex) {
+      setCallingIndex(nextIndex);
+    }
+  }, [callingIndex, isAutoCallEnabled, students, draftMap]);
+
+  // Tự động xóa điểm bắt đầu & tắt gọi tên khi thoát chế độ điểm danh
+  useEffect(() => {
+    if (!isAttendanceMode) {
+      setStartFromMssv(null);
+      setAutoCallEnabled(false);
+      setCallingIndex(0);
+    }
+  }, [isAttendanceMode]);
+
+  // Chọn/bỏ chọn sinh viên làm điểm bắt đầu điểm danh tự động
+  const handleSelectStartStudent = useCallback(
+    (mssv: string) => {
+      setStartFromMssv((prev) => {
+        const next = prev === mssv ? null : mssv;
+        if (next && isAutoCallEnabled) {
+          const idx = students.findIndex((s) => s.mssv === next);
+          if (idx >= 0) {
+            setCallingIndex(idx);
+          }
+        }
+        return next;
+      });
+    },
+    [isAutoCallEnabled, students]
+  );
+
+  const handleToggleAutoCall = useCallback(
+    (enabled: boolean) => {
+      if (enabled && startFromMssv) {
+        const idx = students.findIndex((s) => s.mssv === startFromMssv);
+        setCallingIndex(idx >= 0 ? idx : 0);
+      }
+      setAutoCallEnabled(enabled);
+    },
+    [startFromMssv, students]
+  );
+
   // Handler điều hướng gọi tên thủ công
   const handleCallingNext = useCallback(() => { setCallingIndex((prev) => prev + 1); }, []);
 
@@ -272,7 +330,9 @@ export const useSharedAttendanceController = ({
     activeAttendanceMap,
     isAutoCallEnabled,
     callingIndex,
-    setAutoCallEnabled,
+    startFromMssv,
+    setAutoCallEnabled: handleToggleAutoCall,
+    handleSelectStartStudent,
     handleCallingNext,
     handleCallingMarkPresent,
     handleCallingClose,

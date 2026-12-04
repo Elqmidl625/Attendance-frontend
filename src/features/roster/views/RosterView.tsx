@@ -68,7 +68,9 @@ function RosterView() {
     activeAttendanceMap,
     isAutoCallEnabled,
     callingIndex,
+    startFromMssv,
     setAutoCallEnabled,
+    handleSelectStartStudent,
     handleCallingNext,
     handleCallingMarkPresent,
     handleCallingClose,
@@ -244,6 +246,7 @@ function RosterView() {
           classId={selectedClass?.id ?? ''}
           isAutoCallEnabled={isAutoCallEnabled}
           onToggleAutoCall={setAutoCallEnabled}
+          initialStartMssv={startFromMssv}
         />
       )}
 
@@ -269,6 +272,8 @@ function RosterView() {
         isAttendanceMode={isAttendanceMode}
         attendanceByMssv={activeAttendanceMap}
         onToggleAttendance={handleToggleAttendance}
+        startFromMssv={startFromMssv}
+        onSelectStartStudent={handleSelectStartStudent}
       />
 
       <ShareLinkModal

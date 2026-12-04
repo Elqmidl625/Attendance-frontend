@@ -12,6 +12,8 @@ interface StudentCardProps {
   isAttendanceMode?: boolean;
   showAttendanceStatus?: boolean;
   onToggleAttendance?: () => void;
+  isStartFromSelected?: boolean;
+  onSelectStartStudent?: (mssv: string) => void;
 }
 
 /**
@@ -28,6 +30,8 @@ function StudentCard({
   isAttendanceMode,
   showAttendanceStatus,
   onToggleAttendance,
+  isStartFromSelected = false,
+  onSelectStartStudent,
 }: StudentCardProps) {
   const [imageError, setImageError] = useState(false);
   const effectiveSrc = !imageError && photoUrl ? photoUrl : PHOTO_CONFIG.PLACEHOLDER_URL;
@@ -48,10 +52,16 @@ function StudentCard({
     onToggleAttendance();
   };
 
+  const handleSelectStart = (event: React.MouseEvent) => {
+    event.stopPropagation();
+    event.preventDefault();
+    onSelectStartStudent?.(mssv);
+  };
+
   return (
     <div
       id={`student-card-${mssv}`}
-      className={`card student-card ${isAttendanceMode ? 'is-attendance-mode' : ''}`}
+      className={`card student-card ${isAttendanceMode ? 'is-attendance-mode' : ''} ${isAttendanceMode && isStartFromSelected ? 'is-start-from-selected' : ''}`}
       role={isAttendanceMode ? 'button' : undefined}
       tabIndex={isAttendanceMode ? 0 : undefined}
       onClick={handleToggle}
@@ -84,6 +94,27 @@ function StudentCard({
           <span className={`attendance-status-chip mt-2 ${attendanceStatus === 'present' ? 'is-present' : 'is-absent'}`}>
             {statusLabel}
           </span>
+        )}
+        {isAttendanceMode && onSelectStartStudent && (
+          <button
+            type="button"
+            className={`student-card-autostart-btn no-print ${isStartFromSelected ? 'is-selected' : ''}`}
+            onClick={handleSelectStart}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter' || event.key === ' ') {
+                event.stopPropagation();
+              }
+            }}
+            title={
+              isStartFromSelected
+                ? 'Đang chọn làm điểm bắt đầu điểm danh tự động (nhấn để bỏ chọn)'
+                : 'Chọn làm điểm bắt đầu điểm danh tự động'
+            }
+            aria-label={`Bắt đầu điểm danh tự động từ sinh viên ${mssv}`}
+            aria-pressed={isStartFromSelected}
+          >
+            {isStartFromSelected && <i className="bi bi-check-lg" aria-hidden="true" />}
+          </button>
         )}
       </div>
     </div>

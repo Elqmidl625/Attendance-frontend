@@ -133,6 +133,57 @@
     transform: scale(0.97);
     transition: transform 0.1s ease;
   }
+
+  .card-body {
+    position: relative;
+    padding-left: 30px;
+    padding-right: 30px;
+  }
+}
+
+.student-card.is-start-from-selected {
+  border-color: #4f46e5;
+  box-shadow: 0 0 0 2px rgba(79, 70, 229, 0.25);
+}
+
+.student-card-autostart-btn {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border-radius: 5px;
+  border: 2px solid #94a3b8;
+  background: #ffffff;
+  color: #ffffff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  z-index: 2;
+
+  &:hover {
+    border-color: #4f46e5;
+    background: #eef2ff;
+  }
+
+  &.is-selected {
+    border-color: #4f46e5;
+    background: #4f46e5;
+    color: #ffffff;
+
+    &:hover {
+      border-color: #4338ca;
+      background: #4338ca;
+    }
+  }
+
+  i {
+    font-size: 0.85rem;
+    line-height: 1;
+  }
 }
 
 .student-card-image-wrap {

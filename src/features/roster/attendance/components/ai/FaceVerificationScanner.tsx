@@ -26,6 +26,8 @@ interface FaceVerificationScannerProps {
   isAutoCallEnabled?: boolean;
   /** Callback thay đổi trạng thái đọc tên */
   onToggleAutoCall?: (enabled: boolean) => void;
+  /** MSSV của sinh viên được chọn làm điểm bắt đầu quét tự động */
+  initialStartMssv?: string | null;
 }
 
 export const FaceVerificationScanner: React.FC<FaceVerificationScannerProps> = ({
@@ -37,6 +39,7 @@ export const FaceVerificationScanner: React.FC<FaceVerificationScannerProps> = (
   shareToken,
   isAutoCallEnabled = false,
   onToggleAutoCall,
+  initialStartMssv = null,
 }) => {
   const { modelsLoaded, loadingError } = useFaceModels();
   const { videoRef, isCameraActive, cameraError, startCamera, stopCamera } = useWebcam();
@@ -45,7 +48,29 @@ export const FaceVerificationScanner: React.FC<FaceVerificationScannerProps> = (
   const [distanceThreshold, setDistanceThreshold] = useState<number>(
     DEFAULT_FACE_DISTANCE_THRESHOLD,
   );
-  const [currentIndex, setCurrentIndex] = useState(0);
+  const [currentIndex, setCurrentIndex] = useState<number>(() => {
+    if (!initialStartMssv) return 0;
+
+    const initialPending = students.filter((s) => {
+      const record = activeAttendanceMap[s.mssv];
+      return !record || record.status !== 'present';
+    });
+
+    const directIdx = initialPending.findIndex((s) => s.mssv === initialStartMssv);
+    if (directIdx >= 0) return directIdx;
+
+    // Nếu sinh viên được chọn đã có mặt, tìm sinh viên chưa điểm danh gần nhất đứng sau họ
+    const originIdx = students.findIndex((s) => s.mssv === initialStartMssv);
+    if (originIdx >= 0) {
+      for (let i = originIdx + 1; i < students.length; i++) {
+        const nextIdx = initialPending.findIndex((s) => s.mssv === students[i].mssv);
+        if (nextIdx >= 0) return nextIdx;
+      }
+    }
+
+    return 0;
+  });
+  const isFirstSearchEffectRef = useRef(true);
   const [recentScans, setRecentScans] = useState<ScannedStudent[]>([]);
 
   // Ô tìm kiếm nhanh
@@ -100,8 +125,12 @@ export const FaceVerificationScanner: React.FC<FaceVerificationScannerProps> = (
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [currentStudent?.id, isAutoCallEnabled, isPaused]);
 
-  // Reset index về 0 mỗi khi người dùng thay đổi từ khóa tìm kiếm
+  // Reset index về 0 mỗi khi người dùng thay đổi từ khóa tìm kiếm (bỏ qua lần mount đầu để giữ initialStartMssv)
   useEffect(() => {
+    if (isFirstSearchEffectRef.current) {
+      isFirstSearchEffectRef.current = false;
+      return;
+    }
     setCurrentIndex(0);
   }, [searchQuery]);
 
