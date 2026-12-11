@@ -7,6 +7,7 @@ import { ImportHistoryItem, ImportHistoryClassSummary } from '../../../roster/se
 import ShellHeader from '../../../../layouts/ShellHeader';
 import { formatExcelTime } from '../utils/formatters';
 import { useExportExamPDF } from '../hooks/useExportExamPDF';
+import StudentGlobalSearchBar from '../../components/StudentGlobalSearchBar';
 
 // ─── Summary helpers ──────────────────────────────────────────────────────────
 
@@ -138,6 +139,8 @@ function ImportHistoryView() {
   const [pendingDeleteItem, setPendingDeleteItem] = useState<ImportHistoryItem | null>(null);
   const { isExporting: isExportingPDF, exportPDF } = useExportExamPDF();
   const [exportingHistoryId, setExportingHistoryId] = useState<string | null>(null);
+  const [searchScope, setSearchScope] = useState<{ id: string; sourceName: string } | null>(null);
+  const [searchFocusSignal, setSearchFocusSignal] = useState(0);
 
   const totalPages = Math.max(pagination.totalPages || 0, 1);
 
@@ -185,6 +188,15 @@ function ImportHistoryView() {
         <ShellHeader activeView="history" />
       </div>
       <section className="history-panel">
+        {/* Tìm sinh viên trong toàn bộ file Excel hoặc giới hạn trong 1 file vừa chọn */}
+        <StudentGlobalSearchBar
+          importHistoryId={searchScope?.id}
+          sourceName={searchScope?.sourceName}
+          onClearScope={() => setSearchScope(null)}
+          focusSignal={searchFocusSignal}
+          placeholder="Tìm sinh viên trong các file Excel đã upload (MSSV hoặc Họ tên)..."
+        />
+
         <div className="history-toolbar">
           <div className="history-filter-group">
             <select
@@ -327,6 +339,27 @@ function ImportHistoryView() {
 
 
                           <td className="text-center" style={{ whiteSpace: 'nowrap' }}>
+                            {/* Tìm sinh viên trong file này */}
+                            {(item.classes?.length ?? item.classIds?.length ?? 0) > 0 && (
+                              <button
+                                type="button"
+                                className="btn btn-link btn-sm p-0 border-0 me-2"
+                                style={{
+                                  color: searchScope?.id === item.id ? '#4338ca' : '#0f766e',
+                                  fontWeight: 'bold',
+                                  fontSize: '13px',
+                                  textDecoration: 'none',
+                                }}
+                                onClick={() => {
+                                  setSearchScope({ id: item.id, sourceName: getSourceDisplayName(item) });
+                                  setSearchFocusSignal((n) => n + 1);
+                                  window.scrollTo({ top: 0, behavior: 'smooth' });
+                                }}
+                                title="Tìm kiếm sinh viên trong danh sách của file này"
+                              >
+                                Tìm SV
+                              </button>
+                            )}
                             {/* Xuất PDF */}
                             {(item.classes?.length ?? item.classIds?.length ?? 0) > 0 && (
                               <button

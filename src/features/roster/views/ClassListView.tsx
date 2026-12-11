@@ -7,6 +7,7 @@ import { formatDate, formatTime } from '../utils/roster.utils';
 import { useExportExamPDF } from '../import/hooks/useExportExamPDF';
 import ShareLinkModal from '../share/components/ShareLinkModal';
 import { useInvigilators } from '../hooks/useInvigilators';
+import StudentGlobalSearchBar from '../components/StudentGlobalSearchBar';
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 const GROUP_OPTIONS = [
@@ -148,6 +149,9 @@ export default function ClassListView() {
       </div>
 
       <div className="container-fluid py-3" style={{ backgroundColor: '#f8f9fa', minHeight: 'calc(100vh - 72px)' }}>
+
+        {/* Tra cứu sinh viên xuyên suốt tất cả file Excel đã upload */}
+        <StudentGlobalSearchBar />
 
         {/* Toolbar: search + group */}
         <div className="d-flex align-items-center gap-3 mb-3 flex-wrap">

@@ -115,14 +115,20 @@ function RosterView() {
     }
   }, [isAttendanceMode]);
 
-  // Tự động kích hoạt hành động nếu được yêu cầu từ Dashboard (thông qua location.state)
+  // Tự động kích hoạt hành động nếu được yêu cầu từ Dashboard hoặc Tra cứu SV (thông qua location.state)
   useEffect(() => {
     if (loading || !selectedClass) return;
 
-    const state = location.state as { autoStartAttendance?: boolean; autoOpenShare?: boolean } | null;
+    const state = location.state as {
+      autoStartAttendance?: boolean;
+      autoOpenShare?: boolean;
+      searchMssv?: string;
+    } | null;
     if (!state) return;
 
-    if (state.autoStartAttendance && !isAttendanceMode && students.length > 0) {
+    if (state.searchMssv) {
+      setAttendanceSearch(state.searchMssv);
+    } else if (state.autoStartAttendance && !isAttendanceMode && students.length > 0) {
       handleStartAttendance();
     } else if (state.autoOpenShare) {
       setShareModalOpen(true);
@@ -130,7 +136,7 @@ function RosterView() {
 
     // Xóa state để tránh kích hoạt lại khi refresh hoặc quay lại
     navigate(location.pathname, { replace: true, state: {} });
-  }, [loading, selectedClass, location.state, isAttendanceMode, students.length, handleStartAttendance, navigate, location.pathname]);
+  }, [loading, selectedClass, location.state, isAttendanceMode, students.length, handleStartAttendance, setAttendanceSearch, navigate, location.pathname]);
 
   const currentInvigilator = selectedClass ? invigilators[selectedClass.id] : undefined;
   const rosterMeta = buildRosterMeta(selectedClass, students, currentInvigilator);

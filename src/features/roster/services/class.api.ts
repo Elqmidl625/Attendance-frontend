@@ -96,6 +96,35 @@ const normalizeClass = (raw: any): Class => {
   } as Class;
 };
 
+export interface StudentSearchResultItem {
+  studentId: string;
+  mssv: string;
+  fullName: string;
+  classCode: string;
+  className?: string;
+  dob?: string;
+  photoUrl: string;
+  classId: string;
+  classExamCode?: string;
+  courseCode: string;
+  courseName: string;
+  semester: string;
+  examDate?: string;
+  examRoom?: string;
+  examTime?: string;
+  examShift?: string;
+  instructor: string;
+  sourceName?: string;
+}
+
+export interface StudentSearchResponse {
+  query: string;
+  total: number;
+  items: StudentSearchResultItem[];
+  importHistoryId?: string;
+  sourceName?: string;
+}
+
 /**
  * Nhóm API thao tác với dữ liệu lớp học cốt lõi.
  */
@@ -151,6 +180,23 @@ export const classApi = {
       { classIds, invigilators },
       { responseType: 'blob' },
     );
+    return response.data;
+  },
+
+  /**
+   * Tìm kiếm sinh viên xuyên suốt tất cả các lớp / file Excel đã upload,
+   * hoặc lọc trong 1 file import cụ thể (importHistoryId).
+   */
+  searchStudents: async (
+    q: string,
+    importHistoryId?: string,
+    limit = 50,
+  ): Promise<StudentSearchResponse> => {
+    const params: Record<string, string | number> = { q, limit };
+    if (importHistoryId) {
+      params.importHistoryId = importHistoryId;
+    }
+    const response = await api.get<StudentSearchResponse>('/classes/students/search', { params });
     return response.data;
   },
 };
