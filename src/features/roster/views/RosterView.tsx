@@ -124,7 +124,9 @@ function RosterView() {
       autoOpenShare?: boolean;
       searchMssv?: string;
     } | null;
-    if (!state) return;
+    if (!state || (!state.searchMssv && !state.autoStartAttendance && !state.autoOpenShare)) {
+      return;
+    }
 
     if (state.searchMssv) {
       setAttendanceSearch(state.searchMssv);
@@ -134,8 +136,8 @@ function RosterView() {
       setShareModalOpen(true);
     }
 
-    // Xóa state để tránh kích hoạt lại khi refresh hoặc quay lại
-    navigate(location.pathname, { replace: true, state: {} });
+    // Xóa state bằng null (không dùng {} vì {} là truthy sẽ gây vòng lặp vô hạn)
+    navigate(location.pathname, { replace: true, state: null });
   }, [loading, selectedClass, location.state, isAttendanceMode, students.length, handleStartAttendance, setAttendanceSearch, navigate, location.pathname]);
 
   const currentInvigilator = selectedClass ? invigilators[selectedClass.id] : undefined;
