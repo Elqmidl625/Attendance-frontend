@@ -8,6 +8,7 @@ import { useExportExamPDF } from '../import/hooks/useExportExamPDF';
 import ShareLinkModal from '../share/components/ShareLinkModal';
 import { useInvigilators } from '../hooks/useInvigilators';
 import StudentGlobalSearchBar from '../components/StudentGlobalSearchBar';
+import { classApi } from '../services/class.api';
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 const GROUP_OPTIONS = [
@@ -16,6 +17,22 @@ const GROUP_OPTIONS = [
 ] as const;
 
 type GroupBy = typeof GROUP_OPTIONS[number]['value'];
+type ArchiveTab = 'active' | 'archived';
+
+function getTodayIsoDate(): string {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, '0');
+  const d = String(now.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+function isPastExam(examDate?: string): boolean {
+  if (!examDate) return false;
+  const datePart = String(examDate).slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(datePart)) return false;
+  return datePart < getTodayIsoDate();
+}
 
 type SortConfig = { key: keyof Class | 'classCodes', direction: 'asc' | 'desc' } | null;
 
@@ -43,10 +60,14 @@ export default function ClassListView() {
   const { classes, loading, error, refetchClasses } = useClasses({ enabled: true });
 
   const [searchQuery, setSearchQuery] = useState('');
+  const [archiveTab, setArchiveTab] = useState<ArchiveTab>('active');
+  const [selectedSemester, setSelectedSemester] = useState<string>('all');
   const [groupBy, setGroupBy] = useState<GroupBy>('courseCode');
   const { isExporting: isExportingPDF, exportPDF } = useExportExamPDF();
   const { invigilators, updateInvigilator } = useInvigilators();
   const [exportingGroupKey, setExportingGroupKey] = useState<string | null>(null);
+  const [archivingKey, setArchivingKey] = useState<string | null>(null);
+  const [archiveError, setArchiveError] = useState<string | null>(null);
   const [shareModalClass, setShareModalClass] = useState<Class | null>(null);
   const [sortConfig, setSortConfig] = useState<SortConfig>(null);
 
@@ -123,11 +144,69 @@ export default function ClassListView() {
     }
   };
 
-  // Filter theo search
+  const handleToggleArchive = async (classIds: string[], nextArchived: boolean, key: string) => {
+    if (classIds.length === 0) return;
+    setArchivingKey(key);
+    setArchiveError(null);
+    try {
+      await classApi.setArchiveStatus(classIds, nextArchived);
+      await refetchClasses();
+    } catch (err: any) {
+      const msg = err?.response?.data?.message;
+      setArchiveError(
+        Array.isArray(msg)
+          ? msg.join(', ')
+          : msg || 'Không thể cập nhật trạng thái lưu trữ lớp. Vui lòng thử lại.',
+      );
+    } finally {
+      setArchivingKey(null);
+    }
+  };
+
+  // Đếm lớp đang hoạt động / đã lưu trữ và lớp đã qua ngày thi
+  const { activeCount, archivedCount, pastActiveClassIds, semesters } = useMemo(() => {
+    let active = 0;
+    let archived = 0;
+    const pastIds: string[] = [];
+    const semesterSet = new Set<string>();
+
+    for (const cls of classes) {
+      if (cls.semester) semesterSet.add(cls.semester);
+      if (cls.isArchived) {
+        archived += 1;
+      } else {
+        active += 1;
+        if (isPastExam(cls.examDate)) {
+          pastIds.push(cls.id);
+        }
+      }
+    }
+
+    return {
+      activeCount: active,
+      archivedCount: archived,
+      pastActiveClassIds: pastIds,
+      semesters: Array.from(semesterSet).sort((a, b) => b.localeCompare(a)),
+    };
+  }, [classes]);
+
+  const handleArchivePastExams = async () => {
+    if (pastActiveClassIds.length === 0) return;
+    const confirmed = window.confirm(
+      `Lưu trữ ${pastActiveClassIds.length} lớp thi đã qua ngày thi? Bạn vẫn có thể xem lại hoặc khôi phục trong mục "Đã lưu trữ".`,
+    );
+    if (!confirmed) return;
+    await handleToggleArchive(pastActiveClassIds, true, 'past-exams');
+  };
+
+  // Filter theo tab archive + học kỳ + search
   const filteredClasses = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    if (!q) return classes;
+    const showArchived = archiveTab === 'archived';
     return classes.filter((cls) => {
+      if (Boolean(cls.isArchived) !== showArchived) return false;
+      if (selectedSemester !== 'all' && cls.semester !== selectedSemester) return false;
+      if (!q) return true;
       const haystack = [
         cls.courseCode, cls.courseName, cls.classExamCode,
         cls.semester, cls.examRoom, cls.instructor, cls.department,
@@ -135,7 +214,7 @@ export default function ClassListView() {
       ].join(' ').toLowerCase();
       return haystack.includes(q);
     });
-  }, [classes, searchQuery]);
+  }, [classes, archiveTab, selectedSemester, searchQuery]);
 
   // Group
   const grouped = useMemo(() => groupClasses(filteredClasses, groupBy), [filteredClasses, groupBy]);
@@ -153,7 +232,72 @@ export default function ClassListView() {
         {/* Tra cứu sinh viên xuyên suốt tất cả file Excel đã upload */}
         <StudentGlobalSearchBar />
 
-        {/* Toolbar: search + group */}
+        {/* Tabs Đang hoạt động / Đã lưu trữ */}
+        <div className="d-flex align-items-center justify-content-between gap-2 mb-3 flex-wrap">
+          <div className="btn-group" role="tablist" aria-label="Chế độ xem lớp thi">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={archiveTab === 'active'}
+              className={`btn btn-sm d-inline-flex align-items-center gap-2 ${
+                archiveTab === 'active' ? 'btn-primary' : 'btn-outline-secondary bg-white'
+              }`}
+              onClick={() => setArchiveTab('active')}
+            >
+              <span>Đang hoạt động</span>
+              <span
+                className={`badge rounded-pill ${
+                  archiveTab === 'active' ? 'bg-light text-primary' : 'bg-secondary'
+                }`}
+              >
+                {activeCount}
+              </span>
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={archiveTab === 'archived'}
+              className={`btn btn-sm d-inline-flex align-items-center gap-2 ${
+                archiveTab === 'archived' ? 'btn-secondary' : 'btn-outline-secondary bg-white'
+              }`}
+              onClick={() => setArchiveTab('archived')}
+            >
+              <i className="bi bi-archive" />
+              <span>Đã lưu trữ</span>
+              <span
+                className={`badge rounded-pill ${
+                  archiveTab === 'archived' ? 'bg-light text-dark' : 'bg-secondary'
+                }`}
+              >
+                {archivedCount}
+              </span>
+            </button>
+          </div>
+
+          {archiveTab === 'active' && pastActiveClassIds.length > 0 && (
+            <button
+              type="button"
+              className="btn btn-sm btn-outline-secondary bg-white d-inline-flex align-items-center gap-1"
+              onClick={handleArchivePastExams}
+              disabled={archivingKey !== null}
+              title="Ẩn toàn bộ các lớp có ngày thi đã qua vào mục Đã lưu trữ"
+            >
+              {archivingKey === 'past-exams' ? (
+                <>
+                  <span className="spinner-border spinner-border-sm" role="status" aria-hidden="true" style={{ width: '12px', height: '12px' }} />
+                  <span>Đang lưu trữ...</span>
+                </>
+              ) : (
+                <>
+                  <i className="bi bi-archive" />
+                  <span>Lưu trữ lớp đã qua ngày thi ({pastActiveClassIds.length})</span>
+                </>
+              )}
+            </button>
+          )}
+        </div>
+
+        {/* Toolbar: search + semester + group */}
         <div className="d-flex align-items-center gap-3 mb-3 flex-wrap">
           {/* Search */}
           <div className="position-relative flex-grow-1" style={{ maxWidth: '360px' }}>
@@ -166,6 +310,23 @@ export default function ClassListView() {
               style={{ paddingLeft: '34px' }}
             />
           </div>
+
+          {/* Filter by semester */}
+          {semesters.length > 1 && (
+            <div style={{ minWidth: '170px' }}>
+              <select
+                className="form-select"
+                value={selectedSemester}
+                onChange={(e) => setSelectedSemester(e.target.value)}
+                aria-label="Lọc theo học kỳ"
+              >
+                <option value="all">Tất cả học kỳ</option>
+                {semesters.map((sem) => (
+                  <option key={sem} value={sem}>Học kỳ {sem}</option>
+                ))}
+              </select>
+            </div>
+          )}
 
           {/* Group by */}
           <div style={{ minWidth: '220px' }}>
@@ -186,15 +347,49 @@ export default function ClassListView() {
         </div>
 
         {error && <div className="alert alert-danger">{error}</div>}
+        {archiveError && (
+          <div className="alert alert-danger d-flex align-items-center justify-content-between py-2">
+            <span>{archiveError}</span>
+            <button type="button" className="btn-close" aria-label="Đóng" onClick={() => setArchiveError(null)} />
+          </div>
+        )}
 
         {loading ? (
           <div className="text-center mt-5"><div className="spinner-border text-primary" role="status" /></div>
         ) : filteredClasses.length === 0 ? (
           <div className="text-center text-muted my-5">
-            {searchQuery ? (
+            {searchQuery || selectedSemester !== 'all' ? (
               <>
                 <h5>Không tìm thấy lớp thi phù hợp</h5>
-                <p>Thử từ khóa khác hoặc <button className="btn btn-link p-0" onClick={() => setSearchQuery('')}>xóa bộ lọc</button>.</p>
+                <p>
+                  Thử từ khóa khác hoặc{' '}
+                  <button
+                    className="btn btn-link p-0"
+                    onClick={() => {
+                      setSearchQuery('');
+                      setSelectedSemester('all');
+                    }}
+                  >
+                    xóa bộ lọc
+                  </button>
+                  .
+                </p>
+              </>
+            ) : archiveTab === 'archived' ? (
+              <>
+                <h5>Chưa có lớp thi nào được lưu trữ</h5>
+                <p>Các lớp thi bạn bấm &ldquo;Lưu trữ&rdquo; sẽ được cất gọn tại đây để tra cứu lại khi cần.</p>
+              </>
+            ) : archivedCount > 0 ? (
+              <>
+                <h5>Tất cả lớp thi đã được lưu trữ</h5>
+                <p>
+                  Hiện có <strong>{archivedCount} lớp</strong> trong mục{' '}
+                  <button className="btn btn-link p-0" onClick={() => setArchiveTab('archived')}>
+                    Đã lưu trữ
+                  </button>
+                  .
+                </p>
               </>
             ) : (
               <>
@@ -205,31 +400,67 @@ export default function ClassListView() {
           </div>
         ) : (
           <div className="d-flex flex-column gap-4">
-            {Array.from(grouped.entries()).map(([groupKey, items]) => (
+            {Array.from(grouped.entries()).map(([groupKey, items]) => {
+              const groupClassIds = items.map((c) => c.id).filter(Boolean);
+              const isGroupArchiving = archivingKey === `group:${groupKey}`;
+              const nextArchived = archiveTab === 'active';
+
+              return (
               <div key={groupKey} className="bg-white rounded shadow-sm border overflow-hidden">
                 {/* Group header */}
-                <div className="px-4 py-2 border-bottom d-flex align-items-center gap-2"
+                <div className="px-4 py-2 border-bottom d-flex align-items-center gap-2 flex-wrap"
                   style={{ background: '#f1f5f9' }}>
                   <strong style={{ fontSize: '0.92rem', color: '#1e40af' }}>{groupKey}</strong>
                   <span className="badge bg-secondary rounded-pill ms-1" style={{ fontSize: '0.75rem' }}>{items.length}</span>
-                  <button
-                    type="button"
-                    className="btn btn-sm ms-auto d-flex align-items-center gap-1"
-                    style={{
-                      fontSize: '0.78rem', padding: '2px 10px',
-                      background: '#e0e7ff', color: '#1e40af',
-                      border: '1px solid #c7d2fe', borderRadius: '6px', fontWeight: 600,
-                    }}
-                    onClick={(e) => { e.stopPropagation(); handleExportGroupPDF(groupKey, items); }}
-                    disabled={exportingGroupKey === groupKey || isExportingPDF}
-                    title={`Xuất PDF danh sách thí sinh dự thi cho ${items.length} lớp thi`}
-                  >
-                    {exportingGroupKey === groupKey ? (
-                      <><span className="spinner-border spinner-border-sm" role="status" aria-hidden="true" style={{ width: '12px', height: '12px' }} />&nbsp;Đang xuất...</>
-                    ) : (
-                      <><i className="bi bi-file-earmark-pdf" />&#160;Xuất PDF</>
-                    )}
-                  </button>
+                  <div className="ms-auto d-flex align-items-center gap-2">
+                    <button
+                      type="button"
+                      className="btn btn-sm d-flex align-items-center gap-1"
+                      style={{
+                        fontSize: '0.78rem', padding: '2px 10px',
+                        background: nextArchived ? '#f8fafc' : '#ecfdf5',
+                        color: nextArchived ? '#475569' : '#047857',
+                        border: `1px solid ${nextArchived ? '#cbd5e1' : '#a7f3d0'}`,
+                        borderRadius: '6px', fontWeight: 600,
+                      }}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleToggleArchive(groupClassIds, nextArchived, `group:${groupKey}`);
+                      }}
+                      disabled={archivingKey !== null}
+                      title={
+                        nextArchived
+                          ? `Lưu trữ (ẩn) toàn bộ ${items.length} lớp thi trong nhóm này`
+                          : `Khôi phục toàn bộ ${items.length} lớp thi trong nhóm này về Đang hoạt động`
+                      }
+                    >
+                      {isGroupArchiving ? (
+                        <><span className="spinner-border spinner-border-sm" role="status" aria-hidden="true" style={{ width: '12px', height: '12px' }} />&nbsp;Đang xử lý...</>
+                      ) : nextArchived ? (
+                        <><i className="bi bi-archive" />&#160;Lưu trữ nhóm</>
+                      ) : (
+                        <><i className="bi bi-arrow-counterclockwise" />&#160;Khôi phục nhóm</>
+                      )}
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-sm d-flex align-items-center gap-1"
+                      style={{
+                        fontSize: '0.78rem', padding: '2px 10px',
+                        background: '#e0e7ff', color: '#1e40af',
+                        border: '1px solid #c7d2fe', borderRadius: '6px', fontWeight: 600,
+                      }}
+                      onClick={(e) => { e.stopPropagation(); handleExportGroupPDF(groupKey, items); }}
+                      disabled={exportingGroupKey === groupKey || isExportingPDF}
+                      title={`Xuất PDF danh sách thí sinh dự thi cho ${items.length} lớp thi`}
+                    >
+                      {exportingGroupKey === groupKey ? (
+                        <><span className="spinner-border spinner-border-sm" role="status" aria-hidden="true" style={{ width: '12px', height: '12px' }} />&nbsp;Đang xuất...</>
+                      ) : (
+                        <><i className="bi bi-file-earmark-pdf" />&#160;Xuất PDF</>
+                      )}
+                    </button>
+                  </div>
                 </div>
 
                 {/* Table */}
@@ -250,6 +481,9 @@ export default function ClassListView() {
                         <th style={{ minWidth: '100px' }}>Giám thị</th>
                         <th className="text-center" style={{ whiteSpace: 'nowrap' }}>Chia sẻ</th>
                         <th className="text-center" style={{ whiteSpace: 'nowrap' }}>Sĩ số</th>
+                        <th className="text-center" style={{ whiteSpace: 'nowrap', width: '90px' }}>
+                          {archiveTab === 'active' ? 'Lưu trữ' : 'Khôi phục'}
+                        </th>
                       </tr>
                     </thead>
                     <tbody>
@@ -345,6 +579,27 @@ export default function ClassListView() {
                               </button>
                             </td>
                             <td className="text-center fw-semibold">{cls.studentCount ?? 0}</td>
+                            <td className="text-center" onClick={(e) => e.stopPropagation()}>
+                              <button
+                                type="button"
+                                className={`btn btn-sm ${
+                                  nextArchived ? 'btn-outline-secondary' : 'btn-outline-success'
+                                } d-inline-flex align-items-center justify-content-center`}
+                                style={{ fontSize: '0.75rem', padding: '2px 8px', borderRadius: '6px' }}
+                                onClick={() => handleToggleArchive([cls.id], nextArchived, `row:${cls.id}`)}
+                                disabled={archivingKey !== null}
+                                title={nextArchived ? 'Lưu trữ (ẩn) lớp thi này' : 'Khôi phục lớp thi này'}
+                                aria-label={nextArchived ? 'Lưu trữ lớp thi' : 'Khôi phục lớp thi'}
+                              >
+                                {archivingKey === `row:${cls.id}` ? (
+                                  <span className="spinner-border spinner-border-sm" role="status" aria-hidden="true" style={{ width: '12px', height: '12px' }} />
+                                ) : nextArchived ? (
+                                  <i className="bi bi-archive" />
+                                ) : (
+                                  <i className="bi bi-arrow-counterclockwise" />
+                                )}
+                              </button>
+                            </td>
                           </tr>
                         );
                       })})()}
@@ -352,7 +607,8 @@ export default function ClassListView() {
                   </table>
                 </div>
               </div>
-            ))}
+              );
+            })}
           </div>
         )}
       </div>

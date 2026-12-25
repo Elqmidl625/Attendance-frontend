@@ -199,6 +199,20 @@ export const classApi = {
     const response = await api.get<StudentSearchResponse>('/classes/students/search', { params });
     return response.data;
   },
+
+  /**
+   * Lưu trữ (ẩn) hoặc khôi phục một hoặc nhiều lớp thi.
+   */
+  setArchiveStatus: async (
+    classIds: string[],
+    isArchived: boolean,
+  ): Promise<{ updatedCount: number; isArchived: boolean }> => {
+    const response = await api.patch<{ updatedCount: number; isArchived: boolean }>(
+      '/classes/archive',
+      { classIds, isArchived },
+    );
+    return response.data;
+  },
 };
 
 export default classApi;

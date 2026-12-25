@@ -22,6 +22,7 @@ export interface Class {
   shift?: string; // Kíp thi (alias cũ)
   proctor?: string; // Giám thị (nếu có trong file import)
   isFallback?: boolean; // Đánh dấu lớp fallback (nhận diện theo mã lớp học)
+  isArchived?: boolean; // TRUE nếu lớp đã được lưu trữ (ẩn khỏi danh sách đang hoạt động)
   createdAt: Date; // Thời gian tạo lớp
   studentCount?: number; // Sĩ số sinh viên của lớp
   shareLink?: { isActive: boolean; requireLogin: boolean }; // Trạng thái link chia sẻ
